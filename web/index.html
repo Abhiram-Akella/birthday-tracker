@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Birthdays</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Figtree:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip" href="#list">Skip to the list</a>
+
+  <div class="shell">
+    <aside class="hero" aria-label="The year at a glance">
+      <div class="dial" id="dial"></div>
+      <p class="legend">Each dot is a birthday. The amber line is today.</p>
+    </aside>
+
+    <main class="pane">
+      <header class="top">
+        <h1>Birthdays</h1>
+        <div class="actions">
+          <span id="status" role="status" aria-live="polite"></span>
+          <button type="button" class="btn primary" id="add">Add birthday</button>
+        </div>
+      </header>
+
+      <p class="banner" id="banner" hidden>Showing demo data stored in this browser. Add your Apps Script URL to config.js to use your sheet.</p>
+
+      <div class="tools">
+        <div class="tabs" role="group" aria-label="View">
+          <button type="button" data-view="upcoming" aria-pressed="true">Upcoming</button>
+          <button type="button" data-view="months" aria-pressed="false">By month</button>
+          <button type="button" data-view="all" aria-pressed="false">Everyone</button>
+        </div>
+        <label class="search">
+          <span class="sr">Search by name</span>
+          <input type="search" id="search" placeholder="Search by name" autocomplete="off">
+        </label>
+      </div>
+
+      <section id="list" aria-live="polite"></section>
+    </main>
+  </div>
+
+  <dialog id="editor" aria-labelledby="editor-title">
+    <form method="dialog" id="editor-form" novalidate>
+      <h2 id="editor-title">Add birthday</h2>
+      <label>Name
+        <input name="name" required maxlength="60" autocomplete="off">
+      </label>
+      <div class="trio">
+        <label>Day
+          <input name="day" type="number" min="1" max="31" inputmode="numeric" required>
+        </label>
+        <label>Month
+          <select name="month" required></select>
+        </label>
+        <label>Year <small>(optional)</small>
+          <input name="year" type="number" min="1900" inputmode="numeric" placeholder="1995">
+        </label>
+      </div>
+      <label>Relationship <small>(optional)</small>
+        <input name="relationship" maxlength="40" placeholder="College friend">
+      </label>
+      <label>Notes <small>(optional)</small>
+        <input name="notes" maxlength="200" placeholder="Loves chocolate cake">
+      </label>
+      <p class="error" id="editor-error" role="alert" hidden></p>
+      <div class="buttons">
+        <button type="button" class="btn danger" id="delete" hidden>Delete</button>
+        <span class="spacer"></span>
+        <button type="button" class="btn" id="cancel">Cancel</button>
+        <button type="submit" class="btn primary" id="save">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="unlock" aria-labelledby="unlock-title">
+    <form method="dialog" id="unlock-form">
+      <h2 id="unlock-title">Enter your passphrase</h2>
+      <p class="hint">It stays in this browser. It is the APP_KEY you set in Apps Script.</p>
+      <label>Passphrase
+        <input name="key" type="password" autocomplete="current-password" required>
+      </label>
+      <p class="error" id="unlock-error" role="alert" hidden></p>
+      <div class="buttons">
+        <span class="spacer"></span>
+        <button type="submit" class="btn primary">Unlock</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="config.js"></script>
+  <script src="dates.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
