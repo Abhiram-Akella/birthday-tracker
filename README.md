@@ -1,6 +1,6 @@
 # Birthday tracker
 
-A Google Sheet holds your friends' birthdays. A web page on GitHub Pages shows them and lets you edit them. A daily Apps Script job sends **you** a WhatsApp message when it is someone's birthday.
+A Google Sheet holds your friends' birthdays. A read-only web page on GitHub Pages shows them. The sheet is the single source of truth, so you edit dates there. A daily Apps Script job sends **you** a WhatsApp message when it is someone's birthday.
 
 ```
 Google Sheet <--> Apps Script (JSON API + daily trigger) <--> GitHub Pages page
@@ -25,7 +25,7 @@ No server and no LLM. The message text is hardcoded in `apps-script/Code.gs`; th
 
 1. Put the URL in `web/config.js` as `apiUrl`.
 2. Push this repo to GitHub, then **Settings > Pages > Source: GitHub Actions**. The workflow in `.github/workflows/pages.yml` runs the tests and publishes `web/`.
-3. Open the Pages URL, enter your passphrase, and add the first birthday.
+3. Open the Pages URL and enter your passphrase.
 
 Without `apiUrl` the page runs in demo mode with sample data, so you can preview it first. Open `web/index.html` directly.
 
@@ -62,12 +62,12 @@ Settings at the top of `Code.gs`: `REMINDER_HOUR`, `RETRY_HOUR`, and `ADVANCE_DA
 - Several birthdays on one day become one message: "today is the birthday of A, B and C".
 - 29 February birthdays are celebrated on 28 February in non-leap years.
 - If sending fails, the script emails you the reason.
-- You can edit the sheet directly or use the page. Both stay in sync, because the page reads the sheet on every load.
+- The page is read-only. Edit the `Birthdays` tab and the page shows the change on its next load. Rows with an impossible date (for example 30 February) are skipped.
 - Year is optional. With it, the page shows the age they are turning.
 
 ## Security notes
 
-- The web app URL is not secret, so the passphrase is what protects your data. All reads and writes need it. After 20 wrong attempts the API pauses for 10 minutes.
+- The web app URL is not secret, so the passphrase is what protects your data. Every request needs it, and the API has no write actions. After 20 wrong attempts the API pauses for 10 minutes.
 - The passphrase is stored in your browser's local storage on that device.
 - Phone numbers stay in the sheet and are never sent to the page.
 - Name, relationship and notes columns are plain text, so a value like `=HYPERLINK(...)` is never run as a formula.

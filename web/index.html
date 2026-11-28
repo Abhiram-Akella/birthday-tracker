@@ -16,7 +16,7 @@
   <div class="shell">
     <aside class="hero" aria-label="The year at a glance">
       <div class="dial" id="dial"></div>
-      <p class="legend">Each dot is a birthday. The amber line is today.</p>
+      <p class="legend">Each dot is a birthday. The amber line is today. Edit the dates in your Google Sheet.</p>
     </aside>
 
     <main class="pane">
@@ -24,11 +24,10 @@
         <h1>Birthdays</h1>
         <div class="actions">
           <span id="status" role="status" aria-live="polite"></span>
-          <button type="button" class="btn primary" id="add">Add birthday</button>
         </div>
       </header>
 
-      <p class="banner" id="banner" hidden>Showing demo data stored in this browser. Add your Apps Script URL to config.js to use your sheet.</p>
+      <p class="banner" id="banner" hidden>Showing sample data. Add your Apps Script URL to config.js to show your sheet.</p>
 
       <div class="tools">
         <div class="tabs" role="group" aria-label="View">
@@ -45,39 +44,6 @@
       <section id="list" aria-live="polite"></section>
     </main>
   </div>
-
-  <dialog id="editor" aria-labelledby="editor-title">
-    <form method="dialog" id="editor-form" novalidate>
-      <h2 id="editor-title">Add birthday</h2>
-      <label>Name
-        <input name="name" required maxlength="60" autocomplete="off">
-      </label>
-      <div class="trio">
-        <label>Day
-          <input name="day" type="number" min="1" max="31" inputmode="numeric" required>
-        </label>
-        <label>Month
-          <select name="month" required></select>
-        </label>
-        <label>Year <small>(optional)</small>
-          <input name="year" type="number" min="1900" inputmode="numeric" placeholder="1995">
-        </label>
-      </div>
-      <label>Relationship <small>(optional)</small>
-        <input name="relationship" maxlength="40" placeholder="College friend">
-      </label>
-      <label>Notes <small>(optional)</small>
-        <input name="notes" maxlength="200" placeholder="Loves chocolate cake">
-      </label>
-      <p class="error" id="editor-error" role="alert" hidden></p>
-      <div class="buttons">
-        <button type="button" class="btn danger" id="delete" hidden>Delete</button>
-        <span class="spacer"></span>
-        <button type="button" class="btn" id="cancel">Cancel</button>
-        <button type="submit" class="btn primary" id="save">Save</button>
-      </div>
-    </form>
-  </dialog>
 
   <dialog id="unlock" aria-labelledby="unlock-title">
     <form method="dialog" id="unlock-form">

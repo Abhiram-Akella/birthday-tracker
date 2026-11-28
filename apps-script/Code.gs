@@ -1,7 +1,7 @@
 /**
  * Birthday Tracker backend (Google Apps Script, bound to your Google Sheet).
  *
- * 1. A small JSON API used by the web page (list, add, update, delete), locked by a passphrase.
+ * 1. A small read-only JSON API used by the web page, locked by a passphrase. Edit birthdays in the sheet.
  * 2. A daily job that sends you a WhatsApp message when it is a friend's birthday.
  *
  * Message text is hardcoded below. The only variable is the friend's name from the sheet.
@@ -17,8 +17,6 @@ var RECIPIENT_HEADERS = ['Label', 'Number', 'Active', 'CallMeBotApiKey'];
 var REMINDER_HOUR = 8;      // 24h clock, in the script time zone (Asia/Kolkata, see appsscript.json)
 var RETRY_HOUR = 12;        // a second run that only sends if the first one failed
 var ADVANCE_DAYS = 0;       // 0 = only on the day. Set to 1 for an extra "tomorrow" heads-up.
-
-var MAX_NAME = 60, MAX_REL = 40, MAX_NOTES = 200;
 
 /* ------------------------------ pure helpers ------------------------------ */
 
@@ -72,28 +70,6 @@ function safeEqual_(a, b) {
   return diff === 0;
 }
 
-// Returns a cleaned entry or throws {userError: '...'}.
-function validateEntry_(d, thisYear) {
-  var fail = function (msg) { throw { userError: msg }; };
-  var name = String(d.name == null ? '' : d.name).trim();
-  if (!name) fail('Enter a name.');
-  if (name.length > MAX_NAME) fail('Name is too long.');
-  var day = Number(d.day), month = Number(d.month);
-  if (!Number.isInteger(day) || !Number.isInteger(month) || month < 1 || month > 12 ||
-      day < 1 || day > daysInMonth_(month, 2000)) fail('That date does not exist.');
-  var year = '';
-  if (d.year !== null && d.year !== undefined && String(d.year).trim() !== '') {
-    year = Number(d.year);
-    if (!Number.isInteger(year) || year < 1900 || year > thisYear) fail('Year must be between 1900 and this year.');
-    if (month === 2 && day === 29 && !isLeap_(year)) fail('That year was not a leap year.');
-  }
-  var rel = String(d.relationship == null ? '' : d.relationship).trim();
-  var notes = String(d.notes == null ? '' : d.notes).trim();
-  if (rel.length > MAX_REL) fail('Relationship is too long.');
-  if (notes.length > MAX_NOTES) fail('Notes are too long.');
-  return { name: name, day: day, month: month, year: year, relationship: rel, notes: notes };
-}
-
 /* ------------------------------ sheet access ------------------------------ */
 
 function ss_() { return SpreadsheetApp.getActiveSpreadsheet(); }
@@ -133,7 +109,8 @@ function readBirthdays_() {
   var out = [];
   values.forEach(function (r, i) {
     var day = Number(r[2]), month = Number(r[3]);
-    if (!r[1] || !Number.isInteger(day) || !Number.isInteger(month)) return; // skip incomplete rows
+    if (!r[1] || !Number.isInteger(day) || !Number.isInteger(month) || month < 1 || month > 12 ||
+        day < 1 || day > daysInMonth_(month, 2000)) return; // skip incomplete or impossible dates
     out.push({
       row: i + 2, id: String(r[0] || ''), name: String(r[1]), day: day, month: month,
       year: r[4] === '' ? null : Number(r[4]), relationship: String(r[5] || ''), notes: String(r[6] || ''),
@@ -147,18 +124,6 @@ function publicShape_(p) {
   return { id: p.id, name: p.name, day: p.day, month: p.month, year: p.year, relationship: p.relationship, notes: p.notes };
 }
 
-function findRow_(id) {
-  var list = readBirthdays_();
-  for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i].row;
-  return 0;
-}
-
-function writeEntry_(sh, row, id, e) {
-  sh.getRange(row, 2).setNumberFormat('@');
-  sh.getRange(row, 6, 1, 2).setNumberFormat('@');
-  sh.getRange(row, 1, 1, 7).setValues([[id, e.name, e.day, e.month, e.year, e.relationship, e.notes]]);
-}
-
 /* ------------------------------ web API ------------------------------ */
 
 function doGet() {
@@ -170,7 +135,7 @@ function doPost(e) {
   try {
     var req = JSON.parse(e.postData.contents);
     if (!checkKey_(req.key)) out = { ok: false, error: 'unauthorized' };
-    else out = route_(String(req.action), req.data || {});
+    else out = route_(String(req.action));
   } catch (err) {
     if (err && err.userError) out = { ok: false, error: err.userError };
     else { console.error(err); out = { ok: false, error: 'Something went wrong.' }; }
@@ -191,36 +156,11 @@ function checkKey_(key) {
   return ok;
 }
 
-function route_(action, data) {
-  var sh = ensureSheet_(SHEET_BIRTHDAYS, BIRTHDAY_HEADERS);
+// The page is read-only. The sheet is the source of truth, so there are no write actions.
+function route_(action) {
   if (action === 'list') {
+    ensureSheet_(SHEET_BIRTHDAYS, BIRTHDAY_HEADERS);
     return { ok: true, birthdays: readBirthdays_().map(publicShape_) };
-  }
-  var thisYear = Number(Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy'));
-  var lock = LockService.getScriptLock();
-  lock.waitLock(10000);
-  try {
-    if (action === 'add') {
-      var entry = validateEntry_(data, thisYear);
-      var id = Utilities.getUuid();
-      writeEntry_(sh, sh.getLastRow() + 1, id, entry);
-      return { ok: true, birthday: Object.assign({ id: id }, entry) };
-    }
-    if (action === 'update') {
-      var row = findRow_(String(data.id));
-      if (!row) throw { userError: 'That birthday no longer exists. Reload the page.' };
-      var cleaned = validateEntry_(data, thisYear);
-      writeEntry_(sh, row, String(data.id), cleaned); // leaves the "sent" columns alone
-      return { ok: true };
-    }
-    if (action === 'delete') {
-      var r = findRow_(String(data.id));
-      if (!r) throw { userError: 'That birthday no longer exists. Reload the page.' };
-      sh.deleteRow(r);
-      return { ok: true };
-    }
-  } finally {
-    lock.releaseLock();
   }
   return { ok: false, error: 'Unknown action.' };
 }

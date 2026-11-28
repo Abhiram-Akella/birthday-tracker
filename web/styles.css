@@ -50,9 +50,9 @@ button, input, select { font: inherit; color: inherit; }
 .ring { fill: none; stroke: #3a3568; stroke-width: 2; }
 .tick { stroke: #4b4585; stroke-width: 2; }
 .month-label { fill: #9a94c9; font: 500 13px var(--body); text-anchor: middle; dominant-baseline: central; }
-.dot { stroke: var(--ink); stroke-width: 3; cursor: pointer; transition: r .15s; }
-.dot:hover, .dot:focus-visible { r: 10; }
-.dot-hit { fill: transparent; cursor: pointer; }
+.dot { stroke: var(--ink); stroke-width: 3; transition: r .15s; }
+.dot-hit { fill: transparent; }
+.dot-hit:hover + .dot { r: 10; }
 .hand { stroke: var(--flame); stroke-width: 3; stroke-linecap: round; }
 .hand-cap { fill: var(--flame); }
 .hand-group { transform-origin: 200px 200px; }
@@ -106,9 +106,8 @@ button, input, select { font: inherit; color: inherit; }
 .rows li { border-bottom: 1px solid var(--line); }
 .row {
   display: grid; grid-template-columns: 3.5rem 1fr auto; gap: 1rem; align-items: center;
-  width: 100%; text-align: left; background: none; border: 0; padding: .8rem .25rem; cursor: pointer;
+  width: 100%; padding: .8rem .25rem;
 }
-.row:hover { background: #efeaff; }
 .chip {
   width: 3.5rem; height: 3.5rem; border-radius: 16px; color: var(--ink);
   display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1;

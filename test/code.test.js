@@ -56,30 +56,3 @@ test('safeEqual_', () => {
   assert.ok(!G('safeEqual_')('abc', 'abd'));
   assert.ok(!G('safeEqual_')('abc', 'abcd'));
 });
-
-test('validateEntry_ accepts good data and trims', () => {
-  const v = G('validateEntry_');
-  const out = v({ name: '  Meera ', day: '5', month: 12, year: '', relationship: ' Friend ', notes: '' }, 2026);
-  assert.strictEqual(out.name, 'Meera');
-  assert.strictEqual(out.day, 5);
-  assert.strictEqual(out.year, '');
-  assert.strictEqual(out.relationship, 'Friend');
-});
-
-test('validateEntry_ rejects bad data', () => {
-  const v = G('validateEntry_');
-  const bad = (d) => assert.throws(() => v(d, 2026), (e) => typeof e.userError === 'string');
-  bad({ name: '', day: 1, month: 1 });
-  bad({ name: 'A', day: 31, month: 4 });
-  bad({ name: 'A', day: 30, month: 2 });
-  bad({ name: 'A', day: 1, month: 13 });
-  bad({ name: 'A', day: 1, month: 1, year: 2027 });
-  bad({ name: 'A', day: 1, month: 1, year: 1800 });
-  bad({ name: 'A', day: 29, month: 2, year: 2027 });
-  bad({ name: 'x'.repeat(61), day: 1, month: 1 });
-  bad({ name: 'A', day: 1.5, month: 1 });
-});
-
-test('validateEntry_ allows 29 Feb in a leap year', () => {
-  assert.strictEqual(G('validateEntry_')({ name: 'A', day: 29, month: 2, year: 2000 }, 2026).year, 2000);
-});
