@@ -7,7 +7,7 @@
   var COLORS = ['#ffb020', '#ff6b9a', '#3fd0a5', '#5aa9ff', '#a58bff'];
   var KEY_STORE = 'birthday-tracker:key';
 
-  var state = { people: [], view: 'upcoming', query: '', key: '', swept: false };
+  var state = { people: [], view: 'upcoming', query: '', key: '', swept: false, month: 0 };
 
   /* ---------- helpers ---------- */
   function $(id) { return document.getElementById(id); }
@@ -152,58 +152,111 @@
   }
 
   /* ---------- dial ---------- */
+  // A radial "day ring": 365 thin spokes, one per day, each growing outward by one
+  // segment per birthday. It stays readable with hundreds of people, because a busy
+  // day just gets a longer spoke instead of a pile of overlapping dots.
+  var MONTH_TONES = ['#ff6b9a', '#ffb020', '#3fd0a5', '#5aa9ff'];
+  var R_IN = 104, R_OUT = 168, R_LABEL = 184;
+
+  function pt(frac, r) {
+    var a = frac * 2 * Math.PI - Math.PI / 2;
+    return [200 + r * Math.cos(a), 200 + r * Math.sin(a)];
+  }
+
+  function arcPath(f0, f1, r0, r1) {
+    var a = pt(f0, r1), b = pt(f1, r1), c = pt(f1, r0), d = pt(f0, r0);
+    var large = (f1 - f0) > 0.5 ? 1 : 0;
+    return 'M' + a + ' A' + r1 + ' ' + r1 + ' 0 ' + large + ' 1 ' + b +
+      ' L' + c + ' A' + r0 + ' ' + r0 + ' 0 ' + large + ' 0 ' + d + ' Z';
+  }
+
+  function dayIndex(day, month) { return Math.round(D.dialFraction(day, month) * 365); }
+
+  function selectMonth(m) {
+    state.month = state.month === m ? 0 : m;
+    render();
+    var el = document.querySelector('#dial .month[data-m="' + m + '"]');
+    if (el) el.focus({ preventScroll: true });
+  }
+
   function renderDial(people) {
     var host = $('dial');
     host.textContent = '';
-    var root = svg('svg', { viewBox: '0 0 400 400', role: 'img', 'aria-label': 'Year dial with ' + people.length + ' birthdays' });
-    var R = 150;
-    root.appendChild(svg('circle', { cx: 200, cy: 200, r: R, class: 'ring' }));
+    var t = today();
+    var todayIdx = dayIndex(t.getDate(), t.getMonth() + 1);
+    var sel = state.month || 0;
 
-    function pt(frac, r) {
-      var a = frac * 2 * Math.PI - Math.PI / 2;
-      return [200 + r * Math.cos(a), 200 + r * Math.sin(a)];
+    var root = svg('svg', { viewBox: '0 0 400 400', role: 'group', 'aria-label': 'Year dial with ' + people.length + ' birthdays. Choose a month to see who is in it.' });
+
+    // Bucket people by day of the year.
+    var byDay = [], byMonth = [], maxDay = 1;
+    people.forEach(function (p) {
+      var i = dayIndex(p.day, p.month);
+      (byDay[i] = byDay[i] || []).push(p);
+      (byMonth[p.month] = byMonth[p.month] || []).push(p);
+      maxDay = Math.max(maxDay, byDay[i].length);
+    });
+
+    // Each birthday adds a segment; segments shrink once a day gets crowded.
+    var band = R_OUT - R_IN - 6;
+    var seg = Math.min(20, band / maxDay);
+
+    root.appendChild(svg('circle', { cx: 200, cy: 200, r: R_IN - 4, class: 'ring' }));
+
+    for (var m = 1; m <= 12; m++) {
+      var f0 = D.dialFraction(1, m), f1 = m === 12 ? 1 : D.dialFraction(1, m + 1);
+      var count = (byMonth[m] || []).length;
+      var g = svg('g', {
+        'data-m': m, class: 'month' + (sel === m ? ' on' : '') + (sel && sel !== m ? ' dim' : ''),
+        tabindex: 0, role: 'button', 'aria-pressed': String(sel === m),
+        'aria-label': D.MONTHS[m - 1] + ', ' + count + (count === 1 ? ' birthday' : ' birthdays')
+      });
+      g.appendChild(svg('path', { d: arcPath(f0 + 0.0015, f1 - 0.0015, R_IN - 2, R_OUT + 2), class: 'wedge' }));
+      (function (mm) {
+        g.addEventListener('click', function () { selectMonth(mm); });
+        g.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectMonth(mm); }
+        });
+      })(m);
+
+      var s0 = pt(f0, R_OUT - 4), s1 = pt(f0, R_OUT + 6);
+      g.appendChild(svg('line', { x1: s0[0], y1: s0[1], x2: s1[0], y2: s1[1], class: 'sep' }));
+      var mid = pt((f0 + f1) / 2, R_LABEL);
+      var label = svg('text', { x: mid[0], y: mid[1], class: 'month-label' });
+      label.textContent = D.MONTHS[m - 1].slice(0, 3).toUpperCase();
+      g.appendChild(label);
+      root.appendChild(g);
     }
 
-    'JFMAMJJASOND'.split('').forEach(function (letter, i) {
-      var start = D.dialFraction(1, i + 1);
-      var a = pt(start, R - 8), b = pt(start, R + 8);
-      root.appendChild(svg('line', { x1: a[0], y1: a[1], x2: b[0], y2: b[1], class: 'tick' }));
-      var next = i === 11 ? 1 : D.dialFraction(1, i + 2);
-      var mid = pt((start + next) / 2, R + 30);
-      var t = svg('text', { x: mid[0], y: mid[1], class: 'month-label' });
-      t.textContent = letter;
-      root.appendChild(t);
-    });
+    // Spokes. Days already gone this year are drawn quieter than the ones ahead.
+    var spokes = svg('g', { class: 'spokes', 'aria-hidden': 'true' });
+    for (var d = 0; d < 365; d++) {
+      var f = (d + 0.5) / 365;
+      var a = pt(f, R_IN), b = pt(f, R_IN + 3);
+      spokes.appendChild(svg('line', { x1: a[0], y1: a[1], x2: b[0], y2: b[1], class: 'grain' }));
+      var list = byDay[d];
+      if (!list) continue;
+      var monthOf = list[0].month;
+      var ahead = (d - todayIdx + 365) % 365;
+      var cls = 'spoke' + (ahead === 0 ? ' now' : ahead <= 30 ? ' soon' : '') +
+        (sel && sel !== monthOf ? ' dim' : '');
+      for (var k = 0; k < list.length; k++) {
+        var r0 = R_IN + 6 + k * seg, r1 = r0 + Math.max(seg - 2, 1.2);
+        var p0 = pt(f, r0), p1 = pt(f, r1);
+        spokes.appendChild(svg('line', {
+          x1: p0[0], y1: p0[1], x2: p1[0], y2: p1[1], class: cls,
+          stroke: ahead === 0 ? '#ffffff' : MONTH_TONES[(monthOf - 1) % 4]
+        }));
+      }
+    }
+    root.appendChild(spokes);
 
-    // Stagger dots that would overlap by moving them inward a level.
-    var sorted = people.slice().sort(function (a, b) { return D.dialFraction(a.day, a.month) - D.dialFraction(b.day, b.month); });
-    var lastAt = [-1, -1, -1], dots = [];
-    sorted.forEach(function (p) {
-      var f = D.dialFraction(p.day, p.month), level = 0;
-      while (level < 2 && lastAt[level] >= 0 && f - lastAt[level] < 0.035) level++;
-      lastAt[level] = f;
-      dots.push({ p: p, f: f, r: R - level * 18 });
-    });
-    dots.forEach(function (d) {
-      var xy = pt(d.f, d.r);
-      var label = d.p.name + ', ' + d.p.day + ' ' + D.MONTHS[d.p.month - 1];
-      var g = svg('g', {});
-      var title = svg('title'); title.textContent = label;
-      g.appendChild(title);
-      g.appendChild(svg('circle', { cx: xy[0], cy: xy[1], r: 14, class: 'dot-hit' }));
-      g.appendChild(svg('circle', { cx: xy[0], cy: xy[1], r: 8, fill: d.p.color, class: 'dot' }));
-      root.appendChild(g);
-    });
-
-    // Today's hand
-    var t = today();
-    var frac = D.dialFraction(t.getDate(), t.getMonth() + 1);
-    var deg = frac * 360;
-    var tip = pt(0, R + 4);
-    var hand = svg('g', { class: 'hand-group' });
-    // A needle on the outer band only, so it never crosses the text in the middle.
-    hand.appendChild(svg('line', { x1: 200, y1: 200 - (R - 36), x2: tip[0], y2: tip[1], class: 'hand' }));
-    hand.appendChild(svg('circle', { cx: 200, cy: 200 - (R - 36), r: 5, class: 'hand-cap' }));
+    // Today's hand: a short needle across the band, never into the centre text.
+    var deg = ((todayIdx + 0.5) / 365) * 360;
+    var tip = pt(0, R_OUT + 6), base = pt(0, R_IN - 1);
+    var hand = svg('g', { class: 'hand-group', 'aria-hidden': 'true' });
+    hand.appendChild(svg('line', { x1: base[0], y1: base[1], x2: tip[0], y2: tip[1], class: 'hand' }));
+    hand.appendChild(svg('circle', { cx: base[0], cy: base[1], r: 3.5, class: 'hand-cap' }));
     root.appendChild(hand);
     host.appendChild(root);
 
@@ -221,23 +274,49 @@
       });
     }
 
-    // Centre: who is next
+    host.appendChild(sel ? monthCenter(sel, byMonth[sel] || []) : nextCenter(people));
+  }
+
+  function nextCenter(people) {
     var center = h('div', { class: 'dial-center' });
     if (!people.length) {
       center.appendChild(h('div', { class: 'who', text: 'No birthdays yet' }));
       center.appendChild(h('div', { class: 'when', text: 'Add them in your sheet.' }));
-    } else {
-      var soonest = people.slice().sort(function (a, b) { return a.occ.daysUntil - b.occ.daysUntil; });
-      var n = soonest[0].occ.daysUntil;
-      var same = soonest.filter(function (p) { return p.occ.daysUntil === n; });
-      var names = same.map(function (p) { return p.name; });
-      var label = names.length > 2 ? names.slice(0, 2).join(', ') + ' +' + (names.length - 2) : names.join(' and ');
-      center.appendChild(h('div', { class: 'who', text: label }));
-      var o = soonest[0].occ;
-      center.appendChild(h('div', { class: 'badge' + (n === 0 ? ' today' : ''), text: n === 0 ? 'Today' : D.describeDays(n) }));
-      center.appendChild(h('div', { class: 'when', text: D.weekday(o.year, o.month, o.day) + ' ' + o.day + ' ' + D.MONTHS[o.month - 1] }));
+      return center;
     }
-    host.appendChild(center);
+    var soonest = people.slice().sort(function (a, b) { return a.occ.daysUntil - b.occ.daysUntil; });
+    var n = soonest[0].occ.daysUntil;
+    var same = soonest.filter(function (p) { return p.occ.daysUntil === n; });
+    var names = same.map(function (p) { return p.name; });
+    var label = names.length > 2 ? names.slice(0, 2).join(', ') + ' +' + (names.length - 2) : names.join(' and ');
+    var o = soonest[0].occ;
+    center.appendChild(h('div', { class: 'eyebrow', text: n === 0 ? 'Celebrate' : 'Next up' }));
+    center.appendChild(h('div', { class: 'who', text: label }));
+    center.appendChild(h('div', { class: 'badge' + (n === 0 ? ' today' : ''), text: n === 0 ? 'Today' : D.describeDays(n) }));
+    center.appendChild(h('div', { class: 'when', text: D.weekday(o.year, o.month, o.day) + ' ' + o.day + ' ' + D.MONTHS[o.month - 1] }));
+    var month = soonest.filter(function (p) { return p.occ.daysUntil <= 30; }).length;
+    center.appendChild(h('div', { class: 'tally', text: month + ' in the next 30 days · ' + people.length + ' total' }));
+    return center;
+  }
+
+  function monthCenter(m, list) {
+    var center = h('div', { class: 'dial-center month-detail' });
+    center.appendChild(h('div', { class: 'eyebrow', text: list.length + (list.length === 1 ? ' birthday' : ' birthdays') }));
+    center.appendChild(h('div', { class: 'who', text: D.MONTHS[m - 1] }));
+    var sorted = list.slice().sort(function (a, b) { return a.day - b.day || a.name.localeCompare(b.name); });
+    var MAX = 4;
+    if (sorted.length) {
+      var ul = h('ul', { class: 'mini' });
+      sorted.slice(0, MAX).forEach(function (p) {
+        ul.appendChild(h('li', null, h('b', { text: String(p.day) }), h('span', { text: p.name })));
+      });
+      center.appendChild(ul);
+    } else {
+      center.appendChild(h('div', { class: 'when', text: 'No birthdays this month.' }));
+    }
+    var more = sorted.length > MAX ? '+' + (sorted.length - MAX) + ' more · ' : '';
+    center.appendChild(h('button', { type: 'button', class: 'clear', text: more + 'Close', 'aria-label': 'Close ' + D.MONTHS[m - 1], onclick: function () { selectMonth(m); } }));
+    return center;
   }
 
   /* ---------- list ---------- */
@@ -256,9 +335,16 @@
     host.textContent = '';
     var q = state.query.trim().toLowerCase();
     var shown = q ? people.filter(function (p) { return p.name.toLowerCase().indexOf(q) !== -1; }) : people;
+    if (state.month) {
+      var mm = state.month;
+      shown = shown.filter(function (p) { return p.month === mm; });
+      host.appendChild(h('p', { class: 'filter-note' },
+        'Showing ' + D.MONTHS[mm - 1] + ' only. ',
+        h('button', { type: 'button', class: 'link', text: 'Show everyone', onclick: function () { selectMonth(mm); } })));
+    }
 
     if (!shown.length) {
-      host.appendChild(h('p', { class: 'empty', text: q ? 'No one matches that name.' : 'No birthdays yet. Add them in the Birthdays tab of your Google Sheet.' }));
+      host.appendChild(h('p', { class: 'empty', text: q ? 'No one matches that name.' : state.month ? 'No birthdays in ' + D.MONTHS[state.month - 1] + '.' : 'No birthdays yet. Add them in the Birthdays tab of your Google Sheet.' }));
       return;
     }
 
