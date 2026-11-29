@@ -15,7 +15,24 @@
 
   <div class="shell">
     <aside class="hero" aria-label="The year at a glance">
-      <div class="dial" id="dial"></div>
+      <div class="dial" id="dial" aria-busy="true">
+        <!-- Shown until the birthdays arrive; app.js replaces it. -->
+        <div class="dial-loading">
+          <svg viewBox="0 0 400 400" aria-hidden="true">
+            <circle class="ld-band" cx="200" cy="200" r="136"></circle>
+            <circle class="ld-ring" cx="200" cy="200" r="100"></circle>
+            <g class="ld-sweep">
+              <circle class="ld-arc" cx="200" cy="200" r="136" pathLength="100"></circle>
+              <line class="ld-hand" x1="200" y1="99" x2="200" y2="26"></line>
+            </g>
+          </svg>
+          <div class="dial-center">
+            <div class="eyebrow">Opening your sheet</div>
+            <div class="who ld-title">Loading<span class="ld-dots"><i>.</i><i>.</i><i>.</i></span></div>
+            <div class="tally" id="load-hint">Fetching birthdays</div>
+          </div>
+        </div>
+      </div>
       <p class="legend">Each mark is a birthday, stacked by day. Bright marks are in the next 30 days; the amber line is today. Tap a month to see who is in it.</p>
     </aside>
 
@@ -41,7 +58,20 @@
         </label>
       </div>
 
-      <section id="list" aria-live="polite"></section>
+      <section id="list" aria-live="polite" aria-busy="true">
+        <div class="skeleton" aria-hidden="true">
+          <span class="sk sk-h"></span>
+          <ul class="rows">
+          <li class="sk-row"><span class="sk sk-chip"></span><span class="sk-lines"><span class="sk sk-name" style="width:38%"></span><span class="sk sk-sub" style="width:52%"></span></span><span class="sk sk-when"></span></li>
+          <li class="sk-row"><span class="sk sk-chip"></span><span class="sk-lines"><span class="sk sk-name" style="width:30%"></span><span class="sk sk-sub" style="width:44%"></span></span><span class="sk sk-when"></span></li>
+          <li class="sk-row"><span class="sk sk-chip"></span><span class="sk-lines"><span class="sk sk-name" style="width:46%"></span><span class="sk sk-sub" style="width:36%"></span></span><span class="sk sk-when"></span></li>
+          <li class="sk-row"><span class="sk sk-chip"></span><span class="sk-lines"><span class="sk sk-name" style="width:34%"></span><span class="sk sk-sub" style="width:58%"></span></span><span class="sk sk-when"></span></li>
+          <li class="sk-row"><span class="sk sk-chip"></span><span class="sk-lines"><span class="sk sk-name" style="width:42%"></span><span class="sk sk-sub" style="width:40%"></span></span><span class="sk sk-when"></span></li>
+          <li class="sk-row"><span class="sk sk-chip"></span><span class="sk-lines"><span class="sk sk-name" style="width:28%"></span><span class="sk sk-sub" style="width:48%"></span></span><span class="sk sk-when"></span></li>
+          </ul>
+        </div>
+        <p class="sr">Loading birthdays…</p>
+      </section>
     </main>
   </div>
 

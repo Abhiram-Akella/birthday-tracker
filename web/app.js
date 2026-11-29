@@ -7,7 +7,7 @@
   var COLORS = ['#ffb020', '#ff6b9a', '#3fd0a5', '#5aa9ff', '#a58bff'];
   var KEY_STORE = 'birthday-tracker:key';
 
-  var state = { people: [], view: 'upcoming', query: '', key: '', swept: false, month: 0 };
+  var state = { people: [], view: 'upcoming', query: '', key: '', swept: false, month: 0, loading: true };
 
   /* ---------- helpers ---------- */
   function $(id) { return document.getElementById(id); }
@@ -140,7 +140,13 @@
   }
 
   async function refresh() {
-    say('Loading…');
+    // The page opens on a skeleton (in index.html). Apps Script can take a few
+    // seconds to wake up, so after a while say so instead of looking stuck.
+    state.loading = true;
+    var slow = setTimeout(function () {
+      var hint = $('load-hint');
+      if (hint) hint.textContent = 'Still working. The sheet can take a few seconds to wake up.';
+    }, 5000);
     try {
       var json = await withAuth(function () { return call('list'); });
       state.people = json.birthdays || [];
@@ -148,7 +154,13 @@
     } catch (e) {
       say(e.message || 'Could not load birthdays.', true);
     }
+    clearTimeout(slow);
+    state.loading = false;
+    $('dial').removeAttribute('aria-busy');
+    $('list').removeAttribute('aria-busy');
     render();
+    document.body.classList.add('loaded');
+    setTimeout(function () { document.body.classList.remove('loaded'); }, 600);
   }
 
   /* ---------- dial ---------- */
@@ -331,6 +343,7 @@
   }
 
   function renderList(people) {
+    if (state.loading) return; // keep the skeleton until the data is in
     var host = $('list');
     host.textContent = '';
     var q = state.query.trim().toLowerCase();
