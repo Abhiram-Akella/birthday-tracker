@@ -50,10 +50,14 @@
 
   function weekday(y, m, d) { return WEEKDAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]; }
 
-  function groupFor(n) {
+  // Today and "This week" count days. After that, groups follow calendar months:
+  // the rest of this month, then next month, then everything later.
+  function groupFor(n, occ, today) {
     if (n === 0) return 'Today';
     if (n <= 7) return 'This week';
-    if (n <= 30) return 'This month';
+    var ahead = (occ.year - today.getFullYear()) * 12 + (occ.month - (today.getMonth() + 1));
+    if (ahead <= 0) return 'This month';
+    if (ahead === 1) return 'Next month';
     return 'Later';
   }
 

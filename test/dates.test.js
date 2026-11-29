@@ -47,6 +47,24 @@ test('labels and groups', () => {
   assert.strictEqual(D.describeDays(0), 'Today');
   assert.strictEqual(D.describeDays(1), 'Tomorrow');
   assert.strictEqual(D.describeDays(9), 'in 9 days');
-  assert.deepStrictEqual([0, 3, 20, 90].map(D.groupFor), ['Today', 'This week', 'This month', 'Later']);
   assert.strictEqual(D.weekday(2026, 11, 28), 'Sat');
+});
+
+test('groups follow calendar months, not a 30-day window', () => {
+  const group = (todayDate, day, month) => {
+    const occ = D.nextOccurrence(day, month, todayDate);
+    return D.groupFor(occ.daysUntil, occ, todayDate);
+  };
+  const nov29 = new Date(2026, 10, 29);
+  assert.strictEqual(group(nov29, 29, 11), 'Today');
+  assert.strictEqual(group(nov29, 3, 12), 'This week');
+  assert.strictEqual(group(nov29, 31, 12), 'Next month'); // 32 days away, but next calendar month
+  assert.strictEqual(group(nov29, 1, 1), 'Later');
+  const dec1 = new Date(2026, 11, 1);
+  assert.strictEqual(group(dec1, 20, 12), 'This month');
+  assert.strictEqual(group(dec1, 31, 12), 'This month'); // 30 days away, same calendar month
+  assert.strictEqual(group(dec1, 15, 1), 'Next month');
+  assert.strictEqual(group(dec1, 15, 2), 'Later');
+  // A birthday that already passed this year lands next year
+  assert.strictEqual(group(new Date(2026, 11, 20), 5, 12), 'Later');
 });

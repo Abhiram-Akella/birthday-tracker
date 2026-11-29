@@ -349,9 +349,9 @@
     }
 
     if (state.view === 'upcoming') {
-      var order = ['Today', 'This week', 'This month', 'Later'], groups = {};
+      var order = ['Today', 'This week', 'This month', 'Next month', 'Later'], groups = {}, now = today();
       shown.slice().sort(function (a, b) { return a.occ.daysUntil - b.occ.daysUntil; }).forEach(function (p) {
-        var g = D.groupFor(p.occ.daysUntil);
+        var g = D.groupFor(p.occ.daysUntil, p.occ, now);
         (groups[g] = groups[g] || []).push(p);
       });
       order.forEach(function (g) {
