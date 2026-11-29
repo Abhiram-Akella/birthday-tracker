@@ -395,6 +395,107 @@
     renderList(people);
   }
 
+  /* ---------- 8 am notifications ---------- */
+  // The page only subscribes this browser and saves the subscription in the sheet.
+  // The sending happens in .github/workflows/notify.yml, so it works with the page closed.
+  var PUSH_OK = !DEMO && !!cfg.vapidPublicKey && 'serviceWorker' in navigator &&
+    'PushManager' in window && 'Notification' in window;
+  var PUSH_STORE = 'birthday-tracker:push-endpoint';
+
+  function keyBytes(b64) {
+    var s = (b64 + '===='.slice(b64.length % 4 || 4)).replace(/-/g, '+').replace(/_/g, '/');
+    var raw = atob(s), out = new Uint8Array(raw.length);
+    for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+    return out;
+  }
+
+  function deviceName() {
+    var ua = navigator.userAgent;
+    var os = /Android/.test(ua) ? 'Android' : /iPhone|iPad/.test(ua) ? 'iPhone' : /Mac/.test(ua) ? 'Mac' :
+      /Windows/.test(ua) ? 'Windows' : /CrOS/.test(ua) ? 'ChromeOS' : /Linux/.test(ua) ? 'Linux' : 'Device';
+    var br = /Edg\//.test(ua) ? 'Edge' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : 'Browser';
+    return br + ' on ' + os;
+  }
+
+  async function currentSub() {
+    var reg = await navigator.serviceWorker.getRegistration();
+    return reg ? reg.pushManager.getSubscription() : null;
+  }
+
+  async function notifyState() {
+    if (Notification.permission === 'denied') return 'blocked';
+    var sub = Notification.permission === 'granted' ? await currentSub() : null;
+    return sub ? 'on' : 'off';
+  }
+
+  function paintNotify(st, busy) {
+    var b = $('notify');
+    b.hidden = false;
+    b.disabled = !!busy || st === 'blocked';
+    b.className = 'btn notify ' + st;
+    b.textContent = busy ? 'Working…' : st === 'on' ? 'Reminders on' : st === 'blocked' ? 'Notifications blocked' : 'Get 8 am reminders';
+    b.title = st === 'on' ? 'You get a notification at 8 am on birthdays. Click to turn it off for this browser.' :
+      st === 'blocked' ? 'Allow notifications for this site in your browser settings, then reload.' :
+      'Get a notification at 8 am when it is someone\'s birthday, even with this page closed.';
+    if (st === 'blocked') b.removeAttribute('aria-pressed'); else b.setAttribute('aria-pressed', String(st === 'on'));
+  }
+
+  async function turnOn() {
+    var perm = await Notification.requestPermission();
+    if (perm !== 'granted') {
+      paintNotify(perm === 'denied' ? 'blocked' : 'off');
+      say('Notifications were not allowed.', true);
+      return;
+    }
+    var reg = await navigator.serviceWorker.register('sw.js');
+    await navigator.serviceWorker.ready;
+    var sub = await reg.pushManager.getSubscription() ||
+      await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(cfg.vapidPublicKey) });
+    try {
+      await withAuth(function () { return call('subscribe', { subscription: sub.toJSON(), device: deviceName() }); });
+    } catch (e) {
+      await sub.unsubscribe(); // keep the button honest: on only when the sheet has it
+      throw e;
+    }
+    store('set', PUSH_STORE, sub.endpoint);
+    paintNotify('on');
+    say('Reminders are on for this browser.');
+  }
+
+  async function turnOff() {
+    var sub = await currentSub();
+    if (sub) {
+      var endpoint = sub.endpoint;
+      await sub.unsubscribe();
+      try { await call('unsubscribe', { endpoint: endpoint }); } catch (e) { /* the job prunes dead ones anyway */ }
+    }
+    store('del', PUSH_STORE);
+    paintNotify('off');
+    say('Reminders are off for this browser.');
+  }
+
+  async function initNotify() {
+    if (!PUSH_OK) return;
+    var st = await notifyState();
+    paintNotify(st);
+    $('notify').addEventListener('click', async function () {
+      var was = $('notify').classList.contains('on');
+      paintNotify(was ? 'on' : 'off', true);
+      try { await (was ? turnOff() : turnOn()); }
+      catch (e) { say(e.message || 'Could not change reminders.', true); paintNotify(await notifyState()); }
+    });
+    // Browsers occasionally rotate a subscription; quietly re-save it if it changed.
+    if (st === 'on') {
+      var sub = await currentSub();
+      if (sub && store('get', PUSH_STORE) !== sub.endpoint) {
+        try {
+          await call('subscribe', { subscription: sub.toJSON(), device: deviceName() });
+          store('set', PUSH_STORE, sub.endpoint);
+        } catch (e) { /* try again next visit */ }
+      }
+    }
+  }
+
   /* ---------- boot ---------- */
   function init() {
     $('banner').hidden = !DEMO;
@@ -408,7 +509,7 @@
         renderList(state.people.map(enrich));
       });
     });
-    refresh();
+    refresh().then(initNotify);
   }
 
   init();

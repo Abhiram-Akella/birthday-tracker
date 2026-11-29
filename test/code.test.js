@@ -56,3 +56,27 @@ test('safeEqual_', () => {
   assert.ok(!G('safeEqual_')('abc', 'abd'));
   assert.ok(!G('safeEqual_')('abc', 'abcd'));
 });
+
+test('composePush_ for one person includes relationship and age', () => {
+  const c = G('composePush_');
+  const one = c([{ name: 'Meera', relationship: 'College friend', year: 1991 }], 2026);
+  assert.strictEqual(one.title, "🎂 Meera's birthday today");
+  assert.strictEqual(one.body, "College friend · turns 35. Don't forget to wish them!");
+  assert.strictEqual(c([{ name: 'Dev', relationship: '', year: null }], 2026).body, "Don't forget to wish them!");
+});
+
+test('composePush_ for several people lists the names', () => {
+  const m = G('composePush_')([{ name: 'A' }, { name: 'B\n' }, { name: 'C' }], 2026);
+  assert.strictEqual(m.title, '🎂 3 birthdays today');
+  assert.strictEqual(m.body, "A, B and C. Don't forget to wish them!");
+});
+
+test('validSubscription_ accepts real shapes and rejects junk', () => {
+  const v = G('validSubscription_');
+  const good = { endpoint: 'https://fcm.googleapis.com/fcm/send/abc:def', keys: { p256dh: 'B'.repeat(87), auth: 'a'.repeat(22) } };
+  assert.ok(v(good));
+  assert.strictEqual(v({ ...good, endpoint: 'http://x.test/' }), null);
+  assert.strictEqual(v({ ...good, keys: { p256dh: 'short', auth: 'a'.repeat(22) } }), null);
+  assert.strictEqual(v({ ...good, keys: { p256dh: 'B'.repeat(87), auth: '<script>'.repeat(3) } }), null);
+  assert.strictEqual(v(null), null);
+});

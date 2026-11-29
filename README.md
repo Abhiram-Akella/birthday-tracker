@@ -1,6 +1,6 @@
 # Birthday tracker
 
-A Google Sheet holds your friends' birthdays. A read-only web page on GitHub Pages shows them. The sheet is the single source of truth, so you edit dates there. A daily Apps Script job sends **you** a WhatsApp message when it is someone's birthday.
+A Google Sheet holds your friends' birthdays. A read-only web page on GitHub Pages shows them. The sheet is the single source of truth, so you edit dates there. A daily Apps Script job sends **you** a WhatsApp message when it is someone's birthday, and the page can also give you a browser notification at 8 am.
 
 ```
 Google Sheet <--> Apps Script (JSON API + daily trigger) <--> GitHub Pages page
@@ -57,6 +57,27 @@ Then, from the sheet menu:
 
 Settings at the top of `Code.gs`: `REMINDER_HOUR`, `RETRY_HOUR`, and `ADVANCE_DAYS` (set to `1` for a "tomorrow" heads-up as well).
 
+### 4. Browser notifications at 8 am (optional)
+
+The page has a **Get 8 am reminders** button. It saves that browser's push subscription in a `Subscriptions` tab. Every morning `.github/workflows/notify.yml` asks Apps Script whether anyone has a birthday today and, if so, sends a notification such as "🎂 Meera's birthday today: College friend · turns 35".
+
+1. Update `Code.gs` in Apps Script, then **Deploy > Manage deployments > Edit (pencil) > Version: New version > Deploy**, so the web app URL stays the same.
+2. A repository admin adds two secrets under **Settings > Secrets and variables > Actions**:
+   - `APP_KEY`: the same passphrase as the `APP_KEY` script property.
+   - `VAPID_PRIVATE_KEY`: the private half of the key pair whose public half is `vapidPublicKey` in `web/config.js`. To make a new pair, run `npx web-push generate-vapid-keys`, then put the public key in `config.js` and the private key in the secret. Changing the pair means everyone has to turn reminders on again.
+3. Open the page in each browser that should be notified and click **Get 8 am reminders**.
+4. Check it works: **Actions > Birthday notifications > Run workflow**, tick **Send a test notification**.
+
+When it runs: GitHub starts scheduled jobs a little late at times, so the job starts at 07:50 IST and waits until 08:00. An 08:30 run is a backup; it sends nothing if the first one worked. For an extra backup, add the script properties `GH_TOKEN` (a fine-grained token for this repository with **Actions: read and write**) and `GH_REPO` (`Abhiram-Akella/birthday-tracker`); the daily Apps Script trigger then also starts the job. A notification is sent at most once a day.
+
+Where it works with the browser closed:
+
+- **Android:** yes.
+- **Windows and Mac:** yes while Chrome is still running in the background (the default after closing its windows on Windows; on a Mac, until you quit Chrome). Otherwise it appears the next time Chrome opens, as long as that is the same day.
+- **iPhone/iPad:** only after adding the page to the Home Screen and turning reminders on from there.
+
+The repository is public, so the job logs only counts, never names or subscriptions.
+
 ## Behaviour worth knowing
 
 - Several birthdays on one day become one message: "today is the birthday of A, B and C".
@@ -67,7 +88,7 @@ Settings at the top of `Code.gs`: `REMINDER_HOUR`, `RETRY_HOUR`, and `ADVANCE_DA
 
 ## Security notes
 
-- The web app URL is not secret, so the passphrase is what protects your data. Every request needs it, and the API has no write actions. After 20 wrong attempts the API pauses for 10 minutes.
+- The web app URL is not secret, so the passphrase is what protects your data. Every request needs it. The only writes are saving or removing a browser's push subscription; birthdays can only be edited in the sheet. After 20 wrong attempts the API pauses for 10 minutes.
 - The passphrase is stored in your browser's local storage on that device.
 - Phone numbers stay in the sheet and are never sent to the page.
 - Name, relationship and notes columns are plain text, so a value like `=HYPERLINK(...)` is never run as a formula.
