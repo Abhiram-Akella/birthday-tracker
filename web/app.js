@@ -409,6 +409,14 @@
     return out;
   }
 
+  function sameKey(buf, bytes) {
+    if (!buf) return true; // browser doesn't expose it; assume fine
+    var a = new Uint8Array(buf);
+    if (a.length !== bytes.length) return false;
+    for (var i = 0; i < a.length; i++) if (a[i] !== bytes[i]) return false;
+    return true;
+  }
+
   function deviceName() {
     var ua = navigator.userAgent;
     var os = /Android/.test(ua) ? 'Android' : /iPhone|iPad/.test(ua) ? 'iPhone' : /Mac/.test(ua) ? 'Mac' :
@@ -487,6 +495,21 @@
     // Browsers occasionally rotate a subscription; quietly re-save it if it changed.
     if (st === 'on') {
       var sub = await currentSub();
+      // If the VAPID key in config.js was changed, the old subscription can't receive pushes
+      // any more. Swap it for one made with the new key (permission is already granted).
+      if (sub && !sameKey(sub.options.applicationServerKey, keyBytes(cfg.vapidPublicKey))) {
+        var oldEndpoint = sub.endpoint;
+        try {
+          await sub.unsubscribe();
+          var reg = await navigator.serviceWorker.getRegistration();
+          sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(cfg.vapidPublicKey) });
+          store('del', PUSH_STORE); // forces the save below
+          try { await call('unsubscribe', { endpoint: oldEndpoint }); } catch (e) { /* the job prunes it later */ }
+        } catch (e) {
+          paintNotify(await notifyState());
+          return;
+        }
+      }
       if (sub && store('get', PUSH_STORE) !== sub.endpoint) {
         try {
           await call('subscribe', { subscription: sub.toJSON(), device: deviceName() });

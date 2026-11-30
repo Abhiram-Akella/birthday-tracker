@@ -36,7 +36,17 @@ The page has a **Get 8 am reminders** button. It saves that browser's push subsc
 1. Update `Code.gs` in Apps Script, then **Deploy > Manage deployments > Edit (pencil) > Version: New version > Deploy**, so the web app URL stays the same.
 2. A repository admin adds two secrets under **Settings > Secrets and variables > Actions**:
    - `APP_KEY`: the same passphrase as the `APP_KEY` script property.
-   - `VAPID_PRIVATE_KEY`: the private half of the key pair whose public half is `vapidPublicKey` in `web/config.js`. To make a new pair, run `npx web-push generate-vapid-keys`, then put the public key in `config.js` and the private key in the secret. Changing the pair means everyone has to turn reminders on again.
+   - `VAPID_PRIVATE_KEY`: the private half of the key pair whose public half is `vapidPublicKey` in `web/config.js`. To make a new pair, run `npx web-push generate-vapid-keys` (or the browser-console snippet below), then put the public key in `config.js` and the private key in the secret. After a change, each browser switches to the new key automatically the next time it opens the page; until then it gets no notifications.
+
+   ```js
+   // Paste into the browser's DevTools console (F12 > Console)
+   (async () => {
+     const k = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign']);
+     const b64 = (b) => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+     console.log('Public key: ' + b64(await crypto.subtle.exportKey('raw', k.publicKey)));
+     console.log('Private key: ' + (await crypto.subtle.exportKey('jwk', k.privateKey)).d);
+   })();
+   ```
 3. Open the page in each browser that should be notified and click **Get 8 am reminders**.
 4. Check it works: **Actions > Birthday notifications > Run workflow**, tick **Send a test notification**.
 
