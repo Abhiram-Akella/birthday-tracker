@@ -91,7 +91,12 @@ async function main() {
       sent++;
     } catch (e) {
       if (e.statusCode === 404 || e.statusCode === 410) gone.push(sub.endpoint); // browser unsubscribed
-      else { failed++; console.error(`One send failed (HTTP ${e.statusCode || '?'}).`); }
+      else {
+        failed++;
+        console.error(e.statusCode === 403
+          ? 'One send failed (HTTP 403): that browser subscribed with a different key, or VAPID_PRIVATE_KEY does not match vapidPublicKey. Open the site in that browser to re-subscribe.'
+          : `One send failed (HTTP ${e.statusCode || '?'}).`);
+      }
     }
   }
   console.log(`Sent ${sent}, failed ${failed}, removed ${gone.length} expired subscription(s).`);
