@@ -65,7 +65,11 @@ function secondsUntilMidnightIst() {
 async function main() {
   await waitUntilEarliest();
   const job = await api('pushData', { test: TEST });
-  if (!job.due) { console.log('Nothing to send today.'); return; }
+  if (!job.due) {
+    // The date is the sheet's idea of "today" (its time zone), which helps spot a wrong time zone.
+    console.log(`Nothing to send for ${job.date}: no birthday on that date in the sheet, or it was already sent today.`);
+    return;
+  }
   if (!job.subscriptions.length) { console.log('No browsers are subscribed.'); return; }
 
   webpush.setVapidDetails(PAGE_URL, VAPID_PUBLIC, VAPID_PRIVATE_KEY);
