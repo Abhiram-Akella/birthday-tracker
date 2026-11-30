@@ -3,6 +3,7 @@
 // logs names, message text or subscription endpoints: only counts.
 //
 // Env: APP_KEY, VAPID_PRIVATE_KEY (secrets), TEST ("true" for a test notification),
+//      FORCE ("true" for a manual run: send even if today's notification already went out),
 //      EARLIEST_IST ("08:00": scheduled runs wait until then).
 import fs from 'node:fs';
 import webpush from 'web-push';
@@ -14,6 +15,7 @@ const VAPID_PUBLIC = pick('vapidPublicKey');
 const PAGE_URL = 'https://abhiram-akella.github.io/birthday-tracker/';
 const { APP_KEY, VAPID_PRIVATE_KEY } = process.env;
 const TEST = process.env.TEST === 'true';
+const FORCE = process.env.FORCE === 'true';
 
 function fail(msg) { console.error('::error::' + msg); process.exit(1); }
 
@@ -64,10 +66,15 @@ function secondsUntilMidnightIst() {
 
 async function main() {
   await waitUntilEarliest();
-  const job = await api('pushData', { test: TEST });
+  const job = await api('pushData', { test: TEST, force: FORCE });
   if (!job.due) {
     // The date is the sheet's idea of "today" (its time zone), which helps spot a wrong time zone.
-    console.log(`Nothing to send for ${job.date}: no birthday on that date in the sheet, or it was already sent today.`);
+    console.log(job.reason === 'sent'
+      ? `Already sent for ${job.date}. Run the workflow by hand to send it again.`
+      : job.reason === 'none'
+        ? `No birthday on ${job.date} in the sheet. Check the row's Day and Month columns.`
+        // An older Code.gs gives no reason; redeploy it so manual runs can resend.
+        : `Nothing to send for ${job.date}. Update Code.gs in Apps Script and redeploy it.`);
     return;
   }
   if (!job.subscriptions.length) { console.log('No browsers are subscribed.'); return; }

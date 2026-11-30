@@ -68,7 +68,7 @@ The page has a **Get 8 am reminders** button. It saves that browser's push subsc
 3. Open the page in each browser that should be notified and click **Get 8 am reminders**.
 4. Check it works: **Actions > Birthday notifications > Run workflow**, tick **Send a test notification**.
 
-When it runs: GitHub starts scheduled jobs a little late at times, so the job starts at 07:50 IST and waits until 08:00. An 08:30 run is a backup; it sends nothing if the first one worked. For an extra backup, add the script properties `GH_TOKEN` (a fine-grained token for this repository with **Actions: read and write**) and `GH_REPO` (`Abhiram-Akella/birthday-tracker`); the daily Apps Script trigger then also starts the job. A notification is sent at most once a day.
+When it runs: GitHub starts scheduled jobs a little late at times, so the job starts at 07:50 IST and waits until 08:00. An 08:30 run is a backup; it sends nothing if the first one worked. For an extra backup, add the script properties `GH_TOKEN` (a fine-grained token for this repository with **Actions: read and write**) and `GH_REPO` (`Abhiram-Akella/birthday-tracker`); the daily Apps Script trigger then also starts the job. The automatic runs send at most once a day. Running the workflow by hand (**Run workflow**) always sends, as many times as you like.
 
 Where it works with the browser closed:
 

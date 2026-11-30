@@ -201,7 +201,7 @@ function route_(action, data) {
   }
   if (action === 'subscribe') return subscribe_(data);
   if (action === 'unsubscribe') { removeSubs_([String(data.endpoint || '')]); return { ok: true }; }
-  if (action === 'pushData') return pushData_(!!data.test);
+  if (action === 'pushData') return pushData_(!!data.test, !!data.force);
   if (action === 'pushDone') return pushDone_(data);
   return { ok: false, error: 'Unknown action.' };
 }
@@ -255,9 +255,10 @@ function todayParts_() {
   return { str: todayStr, y: p[0], m: p[1], d: p[2] };
 }
 
-// What the notify job should send now. due is false when there is no birthday today,
-// or today's notification already went out (unless this is a test).
-function pushData_(test) {
+// What the notify job should send now. due is false when there is no birthday today.
+// The automatic morning runs also skip a day that was already sent, so the 08:30 backup
+// doesn't repeat 08:00; a manual run (force) always sends.
+function pushData_(test, force) {
   var t = todayParts_();
   var subs = readSubs_().map(function (s) { return { endpoint: s.endpoint, keys: s.keys }; });
   if (test) {
@@ -265,7 +266,8 @@ function pushData_(test) {
   }
   var people = readBirthdays_().filter(function (x) { return matchesDate_(x.day, x.month, t.y, t.m, t.d); });
   var already = PropertiesService.getScriptProperties().getProperty('PUSH_SENT_ON') === t.str;
-  if (!people.length || already) return { ok: true, due: false, date: t.str, subscriptions: [] };
+  if (!people.length) return { ok: true, due: false, reason: 'none', date: t.str, subscriptions: [] };
+  if (already && !force) return { ok: true, due: false, reason: 'sent', date: t.str, subscriptions: [] };
   var msg = composePush_(people, t.y);
   return { ok: true, due: true, date: t.str, title: msg.title, body: msg.body, subscriptions: subs };
 }
@@ -288,7 +290,7 @@ function dispatchPushJob_() {
   var res = UrlFetchApp.fetch('https://api.github.com/repos/' + repo + '/actions/workflows/notify.yml/dispatches', {
     method: 'post', contentType: 'application/json', muteHttpExceptions: true,
     headers: { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json' },
-    payload: JSON.stringify({ ref: 'main' })
+    payload: JSON.stringify({ ref: 'main', inputs: { auto: 'true' } })
   });
   return res.getResponseCode() === 204 ? null : 'Starting the notification job failed: ' + res.getContentText().slice(0, 200);
 }

@@ -12,6 +12,10 @@ on:
         description: Send a test notification to every subscribed browser now
         type: boolean
         default: false
+      auto:
+        description: Set by the daily Apps Script trigger. Leave unticked; manual runs always send.
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -35,4 +39,5 @@ jobs:
           APP_KEY: ${{ secrets.APP_KEY }}
           VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
           TEST: ${{ inputs.test }}
+          FORCE: ${{ github.event_name == 'workflow_dispatch' && !inputs.auto }}
           EARLIEST_IST: ${{ github.event_name == 'schedule' && '08:00' || '' }}
