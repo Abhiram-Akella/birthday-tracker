@@ -30,14 +30,6 @@ test('joinNames_', () => {
   assert.strictEqual(j(['A', 'B', 'C']), 'A, B and C');
 });
 
-test('composeMessage_ uses only the names as variables', () => {
-  const c = G('composeMessage_');
-  assert.match(c(['Meera'], 'today', 0), /today is the birthday of Meera\./);
-  assert.match(c(['A', 'B'], 'today', 0), /birthday of A and B\./);
-  assert.match(c(['A'], 'advance', 1), /tomorrow is the birthday of A/);
-  assert.match(c(['A'], 'advance', 3), /in 3 days is the birthday of A/);
-});
-
 test('normalizeNumber_', () => {
   const n = G('normalizeNumber_');
   assert.strictEqual(n('+91 98765-43210'), '919876543210');
@@ -79,4 +71,14 @@ test('validSubscription_ accepts real shapes and rejects junk', () => {
   assert.strictEqual(v({ ...good, keys: { p256dh: 'short', auth: 'a'.repeat(22) } }), null);
   assert.strictEqual(v({ ...good, keys: { p256dh: 'B'.repeat(87), auth: '<script>'.repeat(3) } }), null);
   assert.strictEqual(v(null), null);
+});
+
+test('WhatsApp stays off unless WA_PROVIDER is meta', () => {
+  const props = {};
+  ctx.PropertiesService = { getScriptProperties: () => ({ getProperty: (k) => props[k] || null }) };
+  assert.strictEqual(G('whatsappEnabled_')(), false);
+  props.WA_PROVIDER = 'callmebot';
+  assert.strictEqual(G('whatsappEnabled_')(), false);
+  props.WA_PROVIDER = 'Meta';
+  assert.strictEqual(G('whatsappEnabled_')(), true);
 });

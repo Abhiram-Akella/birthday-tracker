@@ -1,14 +1,14 @@
 # Birthday tracker
 
-A Google Sheet holds your friends' birthdays. A read-only web page on GitHub Pages shows them. The sheet is the single source of truth, so you edit dates there. A daily Apps Script job sends **you** a WhatsApp message when it is someone's birthday, and the page can also give you a browser notification at 8 am.
+A Google Sheet holds your friends' birthdays. A read-only web page on GitHub Pages shows them. The sheet is the single source of truth, so you edit dates there. The page can send you a browser notification at 8 am on someone's birthday. A WhatsApp reminder through the Meta Cloud API is available as an optional extra.
 
 ```
-Google Sheet <--> Apps Script (JSON API + daily trigger) <--> GitHub Pages page
-                                  |
-                                  +--> WhatsApp message to you
+Google Sheet <--> Apps Script (JSON API) <--> GitHub Pages page
+                       ^
+                       +-- GitHub Actions job --> browser notification to you
 ```
 
-No server and no LLM. The message text is hardcoded in `apps-script/Code.gs`; the only variable is the name from the sheet.
+No server and no LLM. The notification text is hardcoded in `apps-script/Code.gs`; the only variables are the names and details from the sheet.
 
 ## Setup (about 20 minutes)
 
@@ -18,7 +18,7 @@ No server and no LLM. The message text is hardcoded in `apps-script/Code.gs`; th
 2. Replace the contents of `Code.gs` with `apps-script/Code.gs` from this repo.
 3. Open **Project Settings**, tick **Show "appsscript.json" manifest file**, and paste in `apps-script/appsscript.json` (it sets the time zone to Asia/Kolkata).
 4. In **Project Settings > Script properties**, add `APP_KEY` with a long passphrase of your own (20+ characters). The web page asks for it once per browser.
-5. Reload the sheet. A **Birthdays** menu appears. Choose **Birthdays > Set up tabs** and approve the permissions. This creates the `Birthdays` and `Recipients` tabs.
+5. Reload the sheet. A **Birthdays** menu appears. Choose **Birthdays > Set up tabs** and approve the permissions. This creates the `Birthdays`, `Subscriptions` and `Recipients` tabs. `Recipients` is only used for the optional WhatsApp reminder.
 6. **Deploy > New deployment > Web app.** Execute as **Me**, access **Anyone**. Copy the web app URL.
 
 ### 2. The page
@@ -29,35 +29,7 @@ No server and no LLM. The message text is hardcoded in `apps-script/Code.gs`; th
 
 Without `apiUrl` the page runs in demo mode with sample data, so you can preview it first. Open `web/index.html` directly.
 
-### 3. WhatsApp reminders
-
-Fill in the **Recipients** tab: `Label | Number | Active | CallMeBotApiKey`. Numbers include the country code, for example `919876543210`. Set `Active` to `Y` for each number that should get reminders.
-
-**Option A: CallMeBot (quickest, free, unofficial).** Each recipient number must activate it once:
-
-1. Add the CallMeBot WhatsApp contact and send it the activation message described at <https://www.callmebot.com/blog/free-api-whatsapp-messages/>.
-2. It replies with an API key. Put that in the `CallMeBotApiKey` column.
-3. `WA_PROVIDER` defaults to `callmebot`, so nothing else is needed.
-
-**Option B: Meta WhatsApp Cloud API (official).** Add these script properties:
-
-| Property | Value |
-|---|---|
-| `WA_PROVIDER` | `meta` |
-| `META_TOKEN` | Your access token |
-| `META_PHONE_ID` | The sending phone number ID |
-| `META_TEMPLATE_TODAY` | Name of an approved template whose body is `Birthday reminder: today is the birthday of {{1}}. Don't forget to wish them!` |
-| `META_TEMPLATE_ADVANCE` | Only if you turn on advance reminders. Body: `Heads-up: an upcoming birthday: {{1}}.` |
-| `META_LANG` | Template language code, default `en` |
-
-Then, from the sheet menu:
-
-1. **Birthdays > Send a test message** to check delivery.
-2. **Birthdays > Install daily trigger**. It runs at 08:00 and again at 12:00 IST. The second run only sends if the first one failed, because each birthday row is stamped with the date it was sent.
-
-Settings at the top of `Code.gs`: `REMINDER_HOUR`, `RETRY_HOUR`, and `ADVANCE_DAYS` (set to `1` for a "tomorrow" heads-up as well).
-
-### 4. Browser notifications at 8 am (optional)
+### 3. Browser notifications at 8 am
 
 The page has a **Get 8 am reminders** button. It saves that browser's push subscription in a `Subscriptions` tab. Every morning `.github/workflows/notify.yml` asks Apps Script whether anyone has a birthday today and, if so, sends a notification such as "🎂 Meera's birthday today: College friend · turns 35".
 
@@ -78,9 +50,31 @@ Where it works with the browser closed:
 
 The repository is public, so the job logs only counts, never names or subscriptions.
 
+### 4. WhatsApp reminders (optional)
+
+Off by default. It uses the Meta WhatsApp Cloud API, which needs a Meta business account and an approved message template, and charges per delivered message. Add these script properties to turn it on:
+
+| Property | Value |
+|---|---|
+| `WA_PROVIDER` | `meta` |
+| `META_TOKEN` | Your access token |
+| `META_PHONE_ID` | The sending phone number ID |
+| `META_TEMPLATE_TODAY` | Name of an approved template whose body is `Birthday reminder: today is the birthday of {{1}}. Don't forget to wish them!` |
+| `META_TEMPLATE_ADVANCE` | Only if you turn on advance reminders. Body: `Heads-up: an upcoming birthday: {{1}}.` |
+| `META_LANG` | Template language code, default `en` |
+
+Then fill in the **Recipients** tab: `Label | Number | Active`. Numbers include the country code, for example `919876543210`. Set `Active` to `Y` for each number that should get reminders.
+
+From the sheet menu:
+
+1. **Birthdays > Send a test WhatsApp message** to check delivery.
+2. **Birthdays > Install daily trigger**. It runs at 08:00 and again at 12:00 IST. The second run only sends if the first one failed, because each birthday row is stamped with the date it was sent. This trigger also starts the backup notification job described in step 3.
+
+Settings at the top of `Code.gs`: `REMINDER_HOUR`, `RETRY_HOUR`, and `ADVANCE_DAYS` (set to `1` for a "tomorrow" heads-up as well).
+
 ## Behaviour worth knowing
 
-- Several birthdays on one day become one message: "today is the birthday of A, B and C".
+- Several birthdays on one day become one notification, with the names joined: "A, B and C".
 - 29 February birthdays are celebrated on 28 February in non-leap years.
 - If sending fails, the script emails you the reason.
 - The page is read-only. Edit the `Birthdays` tab and the page shows the change on its next load. Rows with an impossible date (for example 30 February) are skipped.
@@ -100,14 +94,15 @@ The repository is public, so the job logs only counts, never names or subscripti
 node --test "test/*.test.js"
 ```
 
-Covers the date logic (leap years, year boundary), the Apps Script helpers (validation, message text, matching) and number handling.
+Covers the date logic (leap years, year boundary) and the Apps Script helpers (matching, name joining, number handling).
 
 ## Layout
 
 ```
-apps-script/   Code.gs, appsscript.json   (pasted into the sheet's Apps Script project)
-web/           index.html, styles.css, app.js, dates.js, config.js   (GitHub Pages)
-sheet-template/ header rows for the two tabs, if you prefer to create them by hand
-test/          node tests
-.github/       Pages deploy workflow
+apps-script/    Code.gs, appsscript.json   (pasted into the sheet's Apps Script project)
+web/            index.html, styles.css, app.js, dates.js, config.js, sw.js   (GitHub Pages)
+scripts/        send-push.mjs   (run by the notification workflow)
+sheet-template/ header rows for the sheet's tabs, if you prefer to create them by hand
+test/           node tests
+.github/        Pages deploy and notification workflows
 ```
