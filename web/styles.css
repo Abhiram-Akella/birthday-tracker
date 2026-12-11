@@ -15,6 +15,7 @@
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; } /* keep the hidden attribute stronger than component display rules */
 html { -webkit-text-size-adjust: 100%; }
 body {
   margin: 0;
@@ -132,6 +133,8 @@ button, input, select { font: inherit; color: inherit; }
 .btn[disabled] { opacity: .55; cursor: progress; }
 
 .banner { margin: 1rem 0 0; padding: .6rem .9rem; background: #fff3d6; border-left: 4px solid var(--flame); font-size: .9rem; }
+.banner a { color: inherit; font-weight: 600; margin-left: .5rem; }
+a.btn { display: inline-flex; align-items: center; text-decoration: none; color: inherit; }
 
 .tools { display: flex; gap: .75rem; flex-wrap: wrap; align-items: center; margin: 1.5rem 0 .5rem; }
 .tabs { display: flex; border: 2px solid var(--ink); border-radius: 999px; overflow: hidden; }

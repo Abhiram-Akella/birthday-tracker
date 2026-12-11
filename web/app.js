@@ -3,7 +3,10 @@
 
   var D = window.BDates;
   var cfg = window.BIRTHDAY_CONFIG || {};
-  var DEMO = !cfg.apiUrl;
+  // Demo mode shows sample birthdays and never calls the sheet. It is on when no apiUrl is set,
+  // and with ?demo=1 so the live site can be shown without exposing anyone's data.
+  var FORCED_DEMO = new URLSearchParams(location.search).get('demo') === '1';
+  var DEMO = !cfg.apiUrl || FORCED_DEMO;
   var COLORS = ['#ffb020', '#ff6b9a', '#3fd0a5', '#5aa9ff', '#a58bff'];
   var KEY_STORE = 'birthday-tracker:key';
 
@@ -522,6 +525,12 @@
   /* ---------- boot ---------- */
   function init() {
     $('banner').hidden = !DEMO;
+    if (FORCED_DEMO) {
+      $('banner-text').textContent = 'You are viewing the demo. These sample birthdays live only in this page and never touch your sheet.';
+      $('exit-demo').setAttribute('href', location.pathname); // same page, without ?demo=1
+      $('exit-demo').hidden = false;
+      document.title += ' (demo)';
+    }
     state.key = store('get', KEY_STORE) || '';
 
     $('search').addEventListener('input', function (e) { state.query = e.target.value; renderList(state.people.map(enrich)); });

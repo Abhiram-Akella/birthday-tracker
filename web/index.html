@@ -45,7 +45,7 @@
         </div>
       </header>
 
-      <p class="banner" id="banner" hidden>Showing sample data. Add your Apps Script URL to config.js to show your sheet.</p>
+      <p class="banner" id="banner" hidden><span id="banner-text">Showing sample data. Add your Apps Script URL to config.js to show your sheet.</span> <a id="exit-demo" href="./" hidden>Exit demo</a></p>
 
       <div class="tools">
         <div class="tabs" role="group" aria-label="View">
@@ -84,7 +84,9 @@
         <input name="key" type="password" autocomplete="current-password" required>
       </label>
       <p class="error" id="unlock-error" role="alert" hidden></p>
+      <p class="hint">The demo uses sample data kept only in this browser. It never touches your sheet.</p>
       <div class="buttons">
+        <a class="btn" href="?demo=1">Try the demo</a>
         <span class="spacer"></span>
         <button type="submit" class="btn primary">Unlock</button>
       </div>

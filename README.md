@@ -27,7 +27,7 @@ No server and no LLM. The notification text is hardcoded in `apps-script/Code.gs
 2. Push this repo to GitHub, then **Settings > Pages > Source: GitHub Actions**. The workflow in `.github/workflows/pages.yml` runs the tests and publishes `web/`.
 3. Open the Pages URL and enter your passphrase.
 
-Without `apiUrl` the page runs in demo mode with sample data, so you can preview it first. Open `web/index.html` directly.
+Demo mode shows sample birthdays and never contacts your sheet. It turns on when `apiUrl` is empty, so you can preview the page by opening `web/index.html`. On a live site, add `?demo=1` to the address (for example `https://abhiram-akella.github.io/birthday-tracker/?demo=1`) to see the demo without a passphrase; the passphrase screen also has a **Try the demo** button. Browser notifications are switched off in the demo, and **Exit demo** returns to your sheet.
 
 ### 3. Browser notifications at 8 am
 
